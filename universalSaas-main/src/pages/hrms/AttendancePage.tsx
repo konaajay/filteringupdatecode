@@ -2098,10 +2098,21 @@ export function AttendancePage() {
     return filteredEmployees.filter((emp) => ['manager', 'hr'].includes(getRoleGroup(emp)));
   }, [filteredEmployees]);
 
+  // Helper to recursively find all subordinate IDs
+  const getAllSubordinateIds = (managerId: number, employeesList: EmployeeOption[]): number[] => {
+    const directReports = employeesList.filter(emp => Number(emp.manager) === managerId).map(emp => emp.user_id);
+    let allReports = [...directReports];
+    for (const reportId of directReports) {
+      allReports = [...allReports, ...getAllSubordinateIds(reportId, employeesList)];
+    }
+    return allReports;
+  };
+
   const visibleTls = useMemo(() => {
     let list = filteredEmployees.filter((emp) => getRoleGroup(emp) === 'tl');
     if (selectedManagerUserId) {
-      list = list.filter((emp) => Number(emp.manager) === selectedManagerUserId);
+      const subIds = getAllSubordinateIds(selectedManagerUserId, filteredEmployees);
+      list = list.filter((emp) => Number(emp.manager) === selectedManagerUserId || subIds.includes(emp.user_id));
     }
     return list;
   }, [filteredEmployees, selectedManagerUserId]);
@@ -2113,13 +2124,14 @@ export function AttendancePage() {
     });
 
     if (selectedTlUserId) {
-      list = list.filter((emp) => Number(emp.manager) === selectedTlUserId);
+      const subIds = getAllSubordinateIds(selectedTlUserId, filteredEmployees);
+      list = list.filter((emp) => Number(emp.manager) === selectedTlUserId || subIds.includes(emp.user_id));
     } else if (selectedManagerUserId) {
-      const tlsUnderManager = visibleTls.map(t => t.user_id);
-      list = list.filter((emp) => Number(emp.manager) === selectedManagerUserId || tlsUnderManager.includes(Number(emp.manager) || 0));
+      const subIds = getAllSubordinateIds(selectedManagerUserId, filteredEmployees);
+      list = list.filter((emp) => Number(emp.manager) === selectedManagerUserId || subIds.includes(emp.user_id));
     }
     return list;
-  }, [filteredEmployees, selectedTlUserId, selectedManagerUserId, visibleTls]);
+  }, [filteredEmployees, selectedTlUserId, selectedManagerUserId]);
 
   return (
     <div className="space-y-6">
